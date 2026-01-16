@@ -1,0 +1,352 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>LOYDing</title>
+
+<link href="https://fonts.googleapis.com/css2?family=Open+Sans:wght@400;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css">
+
+<style>
+*{box-sizing:border-box;font-family:'Open Sans',sans-serif}
+body{margin:0;background:#fff}
+
+/* COMMON */
+.hidden{display:none}
+.page{display:none;height:calc(100vh - 120px);overflow:auto;padding:10px}
+.active{display:block}
+
+/* LOGIN */
+#login{
+position:fixed;inset:0;
+display:flex;justify-content:center;align-items:center
+}
+.login-box{width:80%;max-width:320px}
+.login-box input{
+width:100%;padding:14px;margin-bottom:10px;
+border-radius:14px;border:1px solid #ddd
+}
+.login-box button{
+width:100%;padding:14px;
+border-radius:16px;border:none;
+background:black;color:white
+}
+
+/* HEADER */
+#topbar{
+height:50px;
+display:flex;
+justify-content:space-between;
+align-items:center;
+padding:0 14px;
+border-bottom:1px solid #eee
+}
+
+/* NAV */
+#nav{
+height:70px;
+position:fixed;
+bottom:0;width:100%;
+display:flex;
+border-top:1px solid #eee;
+background:#fff
+}
+.nav-btn{
+flex:1;text-align:center;
+padding-top:8px;
+font-size:12px;color:#888
+}
+.nav-btn i{font-size:20px;display:block;margin-bottom:4px}
+.nav-btn.active{color:black}
+
+/* CHAT */
+.room{padding:14px;border-bottom:1px solid #eee}
+.bubble{
+max-width:75%;
+padding:10px 14px;
+border-radius:22px;
+margin-bottom:8px
+}
+.fan{background:black;color:white;margin-left:auto}
+.artist{background:#f1f1f1}
+.reply-btn{font-size:11px;opacity:.6;margin-top:4px}
+
+#chatInput{
+position:fixed;
+bottom:70px;width:100%;
+display:flex;
+padding:8px;background:#fff
+}
+#chatInput input{
+flex:1;padding:12px;border-radius:20px;border:1px solid #ddd
+}
+#chatInput button{
+width:44px;height:44px;border-radius:50%;
+border:none;background:black;color:white;margin-left:6px
+}
+
+/* CARD */
+.card{padding:14px;border-bottom:1px solid #eee}
+
+/* POST */
+.post{padding:14px;border-bottom:1px solid #eee}
+.comment{font-size:13px;margin-left:10px;margin-top:4px}
+
+/* MODAL */
+#modal{
+position:fixed;inset:0;
+background:rgba(0,0,0,.4);
+display:flex;justify-content:center;align-items:center
+}
+.modal-box{
+background:white;width:80%;
+padding:16px;border-radius:14px
+}
+</style>
+</head>
+
+<body>
+
+<!-- LOGIN -->
+<div id="login">
+<div class="login-box">
+<h2 style="text-align:center">LOYDing</h2>
+<input id="lid" placeholder="ID">
+<input id="lpw" type="password" placeholder="Password">
+<button onclick="doLogin()">LOGIN</button>
+</div>
+</div>
+
+<!-- APP -->
+<div id="app" class="hidden">
+
+<div id="topbar">
+<span id="title">HOME</span>
+<button id="adminBtn" class="hidden" onclick="openNotice()">⚙</button>
+</div>
+
+<div id="home" class="page active"></div>
+<div id="chat" class="page"></div>
+<div id="community" class="page"></div>
+<div id="my" class="page"></div>
+
+<div id="nav">
+<div class="nav-btn active" onclick="openTab('home',this)">
+<i class="fa-regular fa-house"></i>Home
+</div>
+<div class="nav-btn" onclick="openTab('chat',this)">
+<i class="fa-regular fa-comment"></i>Chat
+</div>
+<div class="nav-btn" onclick="openTab('community',this)">
+<i class="fa-regular fa-users"></i>Community
+</div>
+<div class="nav-btn" onclick="openTab('my',this)">
+<i class="fa-regular fa-user"></i>My
+</div>
+</div>
+
+</div>
+
+<!-- NOTICE MODAL -->
+<div id="modal" class="hidden">
+<div class="modal-box">
+<h3>공지 작성</h3>
+<textarea id="noticeText" style="width:100%;height:80px"></textarea>
+<button onclick="saveNotice()">저장</button>
+</div>
+</div>
+
+<script>
+/* USERS */
+const USERS={
+fan:{pw:"fan"},
+seorin:{pw:"1234",role:"artist"},
+hari:{pw:"1234",role:"artist"},
+rosy:{pw:"1234",role:"artist"},
+dana:{pw:"1234",role:"artist"},
+loyd:{pw:"1234",role:"artist"},
+admin:{pw:"admin",role:"admin"}
+}
+
+let user=null
+let room="seorin"
+
+let DB={
+chat:JSON.parse(localStorage.getItem("chat")||"{}"),
+posts:JSON.parse(localStorage.getItem("posts")||"[]"),
+notice:localStorage.getItem("notice")||"",
+live:localStorage.getItem("live")||"OFF"
+}
+
+/* LOGIN */
+function doLogin(){
+const id=lid.value
+const pw=lpw.value
+
+if(!USERS[id]||USERS[id].pw!==pw) return alert("로그인 실패")
+
+user={id,role:USERS[id].role||"fan"}
+localStorage.setItem("session",JSON.stringify(user))
+
+login.classList.add("hidden")
+app.classList.remove("hidden")
+
+if(user.role==="admin") adminBtn.classList.remove("hidden")
+
+loadHome()
+loadRooms()
+loadCommunity()
+loadMy()
+}
+
+/* TAB */
+function openTab(tab,el){
+document.querySelectorAll(".page").forEach(p=>p.classList.remove("active"))
+document.querySelectorAll(".nav-btn").forEach(b=>b.classList.remove("active"))
+
+document.getElementById(tab).classList.add("active")
+el.classList.add("active")
+title.innerText=tab.toUpperCase()
+}
+
+/* HOME */
+function loadHome(){
+home.innerHTML=`
+<div class="card">📢 ${DB.notice||"공지 없음"}</div>
+<div class="card">🔴 LIVE : ${DB.live}</div>
+`
+}
+
+/* CHAT */
+function loadRooms(){
+chat.innerHTML=""
+;["seorin","hari","rosy","dana","group"].forEach(r=>{
+let div=document.createElement("div")
+div.className="room"
+div.innerText=r==="group"?"LOYD 단체":r
+div.onclick=()=>openRoom(r)
+chat.appendChild(div)
+})
+}
+
+function openRoom(r){
+room=r
+chat.innerHTML=`<div id="chatBox"></div>`
+
+if(!(room==="group"&&user.role==="fan")){
+chat.innerHTML+=`
+<div id="chatInput">
+<input id="msg">
+<button onclick="sendMsg()">➤</button>
+</div>`
+}
+
+renderChat()
+}
+
+function renderChat(){
+const box=document.getElementById("chatBox")
+box.innerHTML=""
+;(DB.chat[room]||[]).forEach(m=>{
+let d=document.createElement("div")
+d.className=`bubble ${m.from}`
+d.innerHTML=m.text
+
+if(m.from==="fan"&&user.role!=="fan"){
+let r=document.createElement("div")
+r.className="reply-btn"
+r.innerText="↩ reply"
+r.onclick=()=>msg.value="↳ "+m.text+" : "
+d.appendChild(r)
+}
+
+box.appendChild(d)
+})
+}
+
+function sendMsg(){
+if(!msg.value)return
+if(!DB.chat[room])DB.chat[room]=[]
+
+DB.chat[room].push({
+from:user.role==="fan"?"fan":"artist",
+text:msg.value
+})
+
+localStorage.setItem("chat",JSON.stringify(DB.chat))
+msg.value=""
+renderChat()
+}
+
+/* COMMUNITY */
+function loadCommunity(){
+community.innerHTML=`
+${user.role==="admin"?'<button onclick="writePost()">글쓰기</button>':""}
+<div id="postList"></div>`
+renderPosts()
+}
+
+function writePost(){
+let t=prompt("내용")
+if(!t)return
+DB.posts.unshift({text:t,comments:[]})
+savePosts()
+renderPosts()
+}
+
+function renderPosts(){
+postList.innerHTML=""
+DB.posts.forEach((p,i)=>{
+let d=document.createElement("div")
+d.className="post"
+d.innerHTML=`${p.text}<br><button onclick="addComment(${i})">댓글</button>`
+p.comments.forEach(c=>{
+let cc=document.createElement("div")
+cc.className="comment"
+cc.innerText="↳ "+c
+d.appendChild(cc)
+})
+postList.appendChild(d)
+})
+}
+
+function addComment(i){
+let t=prompt("댓글")
+if(!t)return
+DB.posts[i].comments.push(t)
+savePosts()
+renderPosts()
+}
+
+function savePosts(){
+localStorage.setItem("posts",JSON.stringify(DB.posts))
+}
+
+/* MY */
+function loadMy(){
+my.innerHTML=`
+<p>ID : ${user.id}</p>
+<button onclick="logout()">LOGOUT</button>`
+}
+
+function logout(){
+localStorage.clear()
+location.reload()
+}
+
+/* ADMIN */
+function openNotice(){
+modal.classList.remove("hidden")
+}
+
+function saveNotice(){
+DB.notice=noticeText.value
+localStorage.setItem("notice",DB.notice)
+modal.classList.add("hidden")
+loadHome()
+}
+</script>
+
+</body>
+</html>
